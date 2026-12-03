@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  title: SIS - Student Information System (mocked)
+  version: 1.0.0
+  description: |
+    Internal only (not routed by the gateway). Any real SIS that implements this contract can replace
+    the mock by changing services/aaws/src/adapters/sis.js only (QA7).
+servers:
+  - url: http://sis-mock:3004
+    description: Inside the Docker network
+security:
+  - bearerAuth: []
+paths:
+  /students/{studentId}/status:
+    get:
+      summary: Enrollment status of one student (service role only)
+      operationId: getStudentStatus
+      parameters:
+        - in: path
+          name: studentId
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{5}$', example: 2023-00451 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [studentId, enrollmentStatus, program]
+                properties:
+                  studentId: { type: string }
+                  enrollmentStatus: { type: string, enum: [ENROLLED, NOT_ENROLLED, ON_HOLD] }
+                  program: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    ValidationError: { description: 'Request does not match the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: 'Missing, invalid or expired token', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: 'Role or organization not allowed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: 'Conflicts with the current state', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: { type: array, items: { type: string } }

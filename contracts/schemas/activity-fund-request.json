@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/activity-fund-request.json",
+  "title": "ActivityFundRequest",
+  "description": "Data of activity.approved. additionalProperties=false keeps extra personal data from crossing into FBS (QA8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["proposalId", "orgId", "amount", "currency", "submittedByOfficerId", "approvedAt"],
+  "properties": {
+    "proposalId": { "type": "string", "pattern": "^PRP-\\d{4}-\\d{4,}$" },
+    "orgId": { "type": "string", "pattern": "^ORG-\\d{3}$" },
+    "amount": { "type": "number", "exclusiveMinimum": 0, "maximum": 500000 },
+    "currency": { "const": "PHP" },
+    "submittedByOfficerId": { "type": "string", "pattern": "^OFF-\\d{4}$" },
+    "approvedAt": { "type": "string", "format": "date-time" }
+  }
+}

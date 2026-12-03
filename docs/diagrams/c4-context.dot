@@ -1,0 +1,18 @@
+digraph G {
+  graph [rankdir=LR, fontname="Arial", fontsize=16, labelloc=t, label="Figure 1. C4 Context diagram: Activity Approval and Fund Release Platform", pad=0.3, nodesep=0.5, ranksep=1.1];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, fillcolor="#ffffff", color="#555555", margin="0.2,0.12"];
+  edge [fontname="Arial", fontsize=10, color="#555555"];
+  officer [label=<<b>Organization officer</b><br/><font point-size="10">[Person]<br/>Submits proposals, tracks status,<br/>submits liquidation</font>>];
+  approvers [label=<<b>Adviser, Dean, SASO</b><br/><font point-size="10">[Person]<br/>Approve or return in order;<br/>SASO gives final approval</font>>];
+  finance [label=<<b>Finance Office and Cashier</b><br/><font point-size="10">[Person]<br/>Release funds, confirm liquidation</font>>];
+  admin [label=<<b>Administrator</b><br/><font point-size="10">[Person]<br/>Assigns roles</font>>];
+  platform [label=<<b>Activity Approval and<br/>Fund Release Platform</b><br/><font point-size="10">[Software system, built by FAQsilica]<br/>SORS, AAWS, FBS, API gateway,<br/>RabbitMQ, canonical schemas</font>>, fillcolor="#dbe8f7", color="#1f5fa8", penwidth=2];
+  sis [label=<<b>Student Information System</b><br/><font point-size="10">[External system, mocked]<br/>Enrollment status</font>>, style="rounded,dashed"];
+  mail [label=<<b>Email (Mailpit test inbox)</b><br/><font point-size="10">[External system, mocked]<br/>Status notices to officers</font>>, style="rounded,dashed"];
+  officer -> platform [label="HTTPS + JWT"];
+  approvers -> platform [label="HTTPS + JWT"];
+  finance -> platform [label="HTTPS + JWT"];
+  admin -> platform [label="HTTPS + JWT"];
+  platform -> sis [label="REST: is the officer enrolled?"];
+  platform -> mail [label="SMTP, from status events"];
+}

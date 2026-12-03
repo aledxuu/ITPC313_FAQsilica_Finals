@@ -1,0 +1,19 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Validate OpenAPI contracts and JSON Schemas
+        run: npm run lint:contracts
+      - name: Unit tests (workflow, schemas, ETL)
+        run: npm run test:unit
+      - name: Compose file is valid
+        run: cp .env.example .env && docker compose config -q

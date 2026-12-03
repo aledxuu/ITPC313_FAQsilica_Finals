@@ -1,0 +1,16 @@
+{
+  "name": "sis-mock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mocked Student Information System (FAQsilica). In-memory synthetic records.",
+  "main": "src/index.js",
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "amqplib": "^0.10.4",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

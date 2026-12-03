@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/status-changed.json",
+  "title": "ActivityStatusChanged",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["proposalId", "oldStatus", "newStatus", "actorRole", "recipientOfficerId"],
+  "properties": {
+    "proposalId": { "type": "string", "pattern": "^PRP-\\d{4}-\\d{4,}$" },
+    "oldStatus": { "type": ["string", "null"] },
+    "newStatus": { "type": "string" },
+    "actorRole": { "enum": ["officer", "adviser", "dean", "saso", "finance", "cashier", "system"] },
+    "recipientOfficerId": { "type": "string", "pattern": "^OFF-\\d{4}$" }
+  }
+}

@@ -1,0 +1,184 @@
+# FAQsilica - Integrated Student Organization Activity Approval and Fund Release Platform
+# Start everything:  docker compose up --build -d
+# Only the gateway (8080), RabbitMQ UI (15672) and Mailpit UI (8025) are published, and the
+# two admin UIs only on 127.0.0.1. Databases and the AMQP port stay inside faqsilica_net.
+
+x-node-service: &node-service
+  restart: unless-stopped
+  networks: [faqsilica_net]
+  env_file: .env
+
+x-db: &db
+  image: postgres:16-alpine
+  restart: unless-stopped
+  networks: [faqsilica_net]
+  environment:
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
+services:
+  sors-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: sors_db
+    volumes:
+      - sors-data:/var/lib/postgresql/data
+      - ./services/sors/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  aaws-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: aaws_db
+    volumes:
+      - aaws-data:/var/lib/postgresql/data
+      - ./services/aaws/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  fbs-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: fbs_db
+    volumes:
+      - fbs-data:/var/lib/postgresql/data
+      - ./services/fbs/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    networks: [faqsilica_net]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - mq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    networks: [faqsilica_net]
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  sis-mock:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: sis } }
+    environment:
+      PORT: 3004
+    healthcheck: &http-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:$${PORT}/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  sors:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: sors } }
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@sors-db:5432/sors_db
+    depends_on:
+      sors-db: { condition: service_healthy }
+    healthcheck: *http-health
+
+  fbs:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: fbs } }
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@fbs-db:5432/fbs_db
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+    depends_on:
+      fbs-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck: *http-health
+
+  aaws:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: aaws } }
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@aaws-db:5432/aaws_db
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      SORS_URL: http://sors:3001
+      FBS_URL: http://fbs:3003
+      SIS_URL: http://sis-mock:3004
+    depends_on:
+      aaws-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      sors: { condition: service_started }
+      fbs: { condition: service_started }
+      sis-mock: { condition: service_started }
+    healthcheck: *http-health
+
+  notification:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: notification } }
+    environment:
+      PORT: 3005
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    healthcheck: *http-health
+
+  gateway:
+    <<: *node-service
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: gateway } }
+    environment:
+      PORT: 8080
+      AAWS_URL: http://aaws:3002
+      FBS_URL: http://fbs:3003
+      SORS_URL: http://sors:3001
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      aaws: { condition: service_started }
+      fbs: { condition: service_started }
+      sors: { condition: service_started }
+    healthcheck: *http-health
+
+  # Test and tool runner on the same network (not started by `docker compose up`):
+  #   docker compose run --rm tools npm run test:all
+  #   docker compose run --rm tools npm run failure:replay
+  tools:
+    image: node:20-alpine
+    profiles: ["tools"]
+    working_dir: /repo
+    volumes:
+      - .:/repo
+    networks: [faqsilica_net]
+    env_file: .env
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+    entrypoint: ["sh", "-c", "npm install --no-audit --no-fund --silent && exec \"$$@\"", "--"]
+
+networks:
+  faqsilica_net:
+    name: faqsilica_net
+    driver: bridge
+
+volumes:
+  sors-data:
+  aaws-data:
+  fbs-data:
+  mq-data:

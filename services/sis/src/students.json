@@ -1,0 +1,7 @@
+[
+  { "studentId": "2023-00451", "enrollmentStatus": "ENROLLED", "program": "BSCS" },
+  { "studentId": "2023-00452", "enrollmentStatus": "ENROLLED", "program": "BSIT" },
+  { "studentId": "2022-00310", "enrollmentStatus": "ENROLLED", "program": "BSCE" },
+  { "studentId": "2022-00777", "enrollmentStatus": "ON_HOLD", "program": "BSEE" },
+  { "studentId": "2021-00188", "enrollmentStatus": "NOT_ENROLLED", "program": "ABComm" }
+]

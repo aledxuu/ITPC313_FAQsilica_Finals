@@ -1,0 +1,16 @@
+{
+  "name": "notification",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mocked Notification Service (FAQsilica): consumes status events and emails a MailHog test inbox",
+  "main": "src/index.js",
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "amqplib": "^0.10.4",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.16"
+  }
+}

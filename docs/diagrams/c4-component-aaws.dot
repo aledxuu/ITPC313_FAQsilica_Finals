@@ -1,0 +1,27 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", fontsize=16, labelloc=t, label="Figure 5. C4 Component diagram of AAWS", pad=0.3, nodesep=0.35, ranksep=0.7];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=11, fillcolor="#ffffff", color="#555555", margin="0.15,0.08"];
+  edge [fontname="Arial", fontsize=9, color="#555555"];
+  gw [label="API Gateway", style="rounded,dashed"];
+  subgraph cluster_aaws {
+    label="AAWS container (Node.js 20, Express)"; style="dashed"; color="#888888";
+    auth [label=<<b>Auth middleware</b><br/><font point-size="9">verifyJwt, authorize (shared/auth.js)</font>>];
+    contract [label=<<b>Contract validation</b><br/><font point-size="9">express-openapi-validator, aaws.yaml</font>>];
+    routes [label=<<b>Proposal routes</b><br/><font point-size="9">submit, list, get, decide, history</font>>];
+    wf [label=<<b>Workflow engine</b><br/><font point-size="9">workflow.js: Adviser -&gt; Dean -&gt; SASO</font>>, fillcolor="#dbe8f7", color="#1f5fa8", penwidth=2];
+    adapters [label=<<b>Adapters</b><br/><font point-size="9">adapters/sors.js, fbs.js, sis.js<br/>2 s timeout, one retry</font>>];
+    audit [label=<<b>Audit + outbox writer</b><br/><font point-size="9">audit_log and outbox rows<br/>in the same transaction</font>>];
+    relay [label=<<b>Outbox relay</b><br/><font point-size="9">shared/outbox.js, batches of 500</font>>];
+    consumer [label=<<b>Event consumer</b><br/><font point-size="9">fund.released, liquidation.submitted<br/>idempotent (processed_messages)</font>>];
+  }
+  ext [label="SORS, SIS, FBS", style="rounded,dashed"];
+  db [label="aaws_db", shape=cylinder];
+  mq [label="RabbitMQ", style="rounded,dashed"];
+  gw -> auth -> contract -> routes -> wf;
+  routes -> adapters; adapters -> ext [label="REST"];
+  wf -> audit -> db;
+  relay -> db [label="reads unsent"];
+  relay -> mq [label="publish + confirm"];
+  mq -> consumer [label="deliver"];
+  consumer -> wf [label="afterFinanceEvent"];
+}

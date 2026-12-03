@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/organization.json",
+  "title": "Organization",
+  "description": "Canonical accredited student organization. Source of truth: SORS.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orgId", "orgName", "accreditationStatus", "adviserName", "college"],
+  "properties": {
+    "orgId": { "type": "string", "pattern": "^ORG-\\d{3}$" },
+    "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+    "accreditationStatus": { "enum": ["ACTIVE", "PROBATION", "EXPIRED"] },
+    "adviserName": { "type": "string", "maxLength": 120 },
+    "college": { "type": "string", "maxLength": 120 }
+  }
+}

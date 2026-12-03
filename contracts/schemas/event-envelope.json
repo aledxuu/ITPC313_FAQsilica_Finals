@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/event-envelope.json",
+  "title": "EventEnvelope",
+  "description": "Wrapper carried by every message on the sao.events exchange.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "correlationId", "data"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "enum": ["activity.approved", "fund.released", "activity.status-changed", "liquidation.submitted"] },
+    "schemaVersion": { "const": "1.0" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "pattern": "^PRP-\\d{4}-\\d{4,}$" },
+    "data": { "type": "object" }
+  }
+}

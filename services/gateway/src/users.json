@@ -1,0 +1,14 @@
+[
+  { "username": "officer.ora",   "id": "OFF-0093", "role": "officer", "orgId": "ORG-017", "displayName": "Ora Santos (synthetic)" },
+  { "username": "officer.paolo", "id": "OFF-0094", "role": "officer", "orgId": "ORG-017", "displayName": "Paolo Lim (synthetic)" },
+  { "username": "officer.rina",  "id": "OFF-0110", "role": "officer", "orgId": "ORG-021", "displayName": "Rina Dizon (synthetic)" },
+  { "username": "officer.carlo", "id": "OFF-0120", "role": "officer", "orgId": "ORG-021", "displayName": "Carlo Vera (synthetic, enrollment on hold)" },
+  { "username": "officer.mara",  "id": "OFF-0050", "role": "officer", "orgId": "ORG-008", "displayName": "Mara Cruz (synthetic, org not accredited)" },
+  { "username": "adviser.ben",   "id": "ADV-0017", "role": "adviser", "orgId": "ORG-017", "displayName": "Adviser Ben Reyes (synthetic)" },
+  { "username": "adviser.lia",   "id": "ADV-0021", "role": "adviser", "orgId": "ORG-021", "displayName": "Adviser Lia Ocampo (synthetic)" },
+  { "username": "dean.cruz",     "id": "DEAN-001", "role": "dean",    "orgId": null,      "displayName": "Dean Cruz (synthetic)" },
+  { "username": "saso.dela",     "id": "SASO-001", "role": "saso",    "orgId": null,      "displayName": "SASO Dela Pena (synthetic)" },
+  { "username": "finance.lim",   "id": "FIN-001",  "role": "finance", "orgId": null,      "displayName": "Finance Lim (synthetic)" },
+  { "username": "cashier.ruiz",  "id": "CSH-001",  "role": "cashier", "orgId": null,      "displayName": "Cashier Ruiz (synthetic)" },
+  { "username": "admin.root",    "id": "ADM-001",  "role": "admin",   "orgId": null,      "displayName": "Administrator (synthetic)" }
+]

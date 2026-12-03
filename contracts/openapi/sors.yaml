@@ -1,0 +1,99 @@
+openapi: 3.0.3
+info:
+  title: SORS - Student Organization Registry System
+  version: 1.0.0
+  description: Master record of accredited organizations and officers. Responses use the canonical models in contracts/schemas.
+servers:
+  - url: http://localhost:8080/api/v1/sors
+    description: Through the API gateway
+  - url: http://sors:3001
+    description: Inside the Docker network
+security:
+  - bearerAuth: []
+paths:
+  /organizations/{orgId}:
+    get:
+      summary: Get one organization (canonical Organization)
+      operationId: getOrganization
+      parameters: [ { $ref: '#/components/parameters/OrgId' } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /organizations/{orgId}/officers:
+    get:
+      summary: List the officers of an organization (canonical Officer)
+      operationId: listOfficers
+      parameters: [ { $ref: '#/components/parameters/OrgId' } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Officer' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /officers/{officerId}/eligibility:
+    get:
+      summary: Is this officer allowed to submit proposals? (service role only)
+      operationId: checkEligibility
+      parameters:
+        - in: path
+          name: officerId
+          required: true
+          schema: { type: string, pattern: '^OFF-\d{4}$' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/Eligibility' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    OrgId:
+      in: path
+      name: orgId
+      required: true
+      schema: { type: string, pattern: '^ORG-\d{3}$', example: ORG-017 }
+  responses:
+    ValidationError: { description: 'Request does not match the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: 'Missing, invalid or expired token', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: 'Role or organization not allowed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: 'Conflicts with the current state', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Organization:
+      type: object
+      additionalProperties: false
+      required: [orgId, orgName, accreditationStatus, adviserName, college]
+      properties:
+        orgId: { type: string, pattern: '^ORG-\d{3}$' }
+        orgName: { type: string }
+        accreditationStatus: { type: string, enum: [ACTIVE, PROBATION, EXPIRED] }
+        adviserName: { type: string }
+        college: { type: string }
+    Officer:
+      type: object
+      additionalProperties: false
+      required: [officerId, orgId, officerName, position, active]
+      properties:
+        officerId: { type: string, pattern: '^OFF-\d{4}$' }
+        orgId: { type: string }
+        officerName: { type: string }
+        position: { type: string }
+        active: { type: boolean }
+    Eligibility:
+      type: object
+      additionalProperties: false
+      required: [officerId, orgId, eligible, reason, studentId]
+      properties:
+        officerId: { type: string }
+        orgId: { type: string }
+        eligible: { type: boolean }
+        reason: { type: string, enum: [OK, OFFICER_INACTIVE, ORGANIZATION_NOT_ACCREDITED] }
+        studentId: { type: string, description: 'Returned to the service role only; AAWS uses it for the SIS call and does not store it.' }
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: { type: array, items: { type: string } }

@@ -1,0 +1,37 @@
+{
+  "name": "faqsilica-integration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ITPC 313 Final Project (team FAQsilica): Integrated Student Organization Activity Approval and Fund Release Platform",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "npm run test:unit",
+    "test:unit": "node scripts/run-tests.js tests/unit",
+    "test:integration": "node scripts/run-tests.js tests/integration",
+    "test:contract": "node scripts/run-tests.js tests/contract",
+    "test:security": "node scripts/run-tests.js tests/security",
+    "test:all": "npm run test:unit && npm run test:contract && npm run test:integration && npm run test:security",
+    "lint:contracts": "node scripts/check-contracts.js",
+    "etl": "node scripts/etl/reconcile-orgs.js",
+    "dlq:list": "node scripts/dlq-replay.js --list",
+    "dlq:replay": "node scripts/dlq-replay.js",
+    "failure:replay": "node tests/failure/replay-duplicates.js",
+    "failure:poison": "node tests/failure/poison-message.js",
+    "failure:service-down": "node tests/failure/service-down.js --service fbs --count 20",
+    "failure:broker-down": "node tests/failure/service-down.js --service rabbitmq --count 10",
+    "load:qa1": "node tests/load/load.js --scenario qa1 --vus 50 --duration 60",
+    "load:qa2": "node tests/load/load.js --scenario qa2 --vus 50 --duration 60"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "amqplib": "^0.10.4",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.13.1",
+    "yaml": "^2.6.1"
+  }
+}

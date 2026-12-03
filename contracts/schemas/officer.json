@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/officer.json",
+  "title": "Officer",
+  "description": "Canonical organization officer. The student number is deliberately not part of this model; it is returned only by the eligibility check to the service role.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["officerId", "orgId", "officerName", "position", "active"],
+  "properties": {
+    "officerId": { "type": "string", "pattern": "^OFF-\\d{4}$" },
+    "orgId": { "type": "string", "pattern": "^ORG-\\d{3}$" },
+    "officerName": { "type": "string", "maxLength": 120 },
+    "position": { "type": "string", "maxLength": 60 },
+    "active": { "type": "boolean" }
+  }
+}

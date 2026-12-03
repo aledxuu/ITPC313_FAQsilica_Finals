@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/liquidation-submitted.json",
+  "title": "LiquidationSubmitted",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["disbursementId", "proposalId", "status"],
+  "properties": {
+    "disbursementId": { "type": "string", "pattern": "^DSB-\\d{5,}$" },
+    "proposalId": { "type": "string", "pattern": "^PRP-\\d{4}-\\d{4,}$" },
+    "status": { "enum": ["PENDING", "LIQUIDATED"] }
+  }
+}

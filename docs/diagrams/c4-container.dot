@@ -1,0 +1,34 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", fontsize=16, labelloc=t, label="Figure 2. C4 Container diagram (as built, release v1.0)", pad=0.3, nodesep=0.45, ranksep=0.6, newrank=true];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=11, fillcolor="#ffffff", color="#555555", margin="0.15,0.08"];
+  edge [fontname="Arial", fontsize=9, color="#555555"];
+  users [label=<<b>Users</b><br/><font point-size="9">browser / Postman / Swagger UI</font>>];
+  subgraph cluster_net {
+    label="Docker Compose network faqsilica_net"; style="dashed"; color="#888888"; fontsize=11;
+    gw [label=<<b>API Gateway</b><br/><font point-size="9">Node.js 20, Express :8080<br/>token issue, JWT check, rate limits,<br/>routing, Swagger UI</font>>];
+    sors [label=<<b>SORS</b><br/><font point-size="9">Express :3001<br/>organizations, officers, eligibility</font>>];
+    aaws [label=<<b>AAWS</b><br/><font point-size="9">Express :3002<br/>proposals, approvals, audit, outbox</font>>, fillcolor="#dbe8f7", color="#1f5fa8", penwidth=2];
+    fbs [label=<<b>FBS</b><br/><font point-size="9">Express :3003<br/>funds, disbursements, outbox</font>>];
+    sis [label=<<b>SIS (mocked)</b><br/><font point-size="9">Express :3004<br/>in-memory synthetic students</font>>, style="rounded,dashed"];
+    sorsdb [label="sors_db\nPostgreSQL 16", shape=cylinder, fontsize=10];
+    aawsdb [label="aaws_db\nPostgreSQL 16", shape=cylinder, fontsize=10];
+    fbsdb [label="fbs_db\nPostgreSQL 16", shape=cylinder, fontsize=10];
+    mq [label=<<b>RabbitMQ 3.13</b><br/><font point-size="9">topic exchange sao.events, DLX sao.dlx<br/>queue + retry queue + DLQ per consumer</font>>, fillcolor="#eeeeee"];
+    notif [label=<<b>Notification (mocked)</b><br/><font point-size="9">consumer -&gt; Mailpit SMTP</font>>, style="rounded,dashed"];
+    mail [label="Mailpit\ntest inbox :8025", shape=box, style="rounded,dashed", fontsize=10];
+  }
+  users -> gw [label="HTTPS + JWT"];
+  gw -> sors; gw -> aaws; gw -> fbs;
+  aaws -> sors [label="REST S1, S2"];
+  aaws -> sis [label="REST S3 (adapter)"];
+  aaws -> fbs [label="REST S4 budget"];
+  sors -> sorsdb; aaws -> aawsdb; fbs -> fbsdb;
+  aaws -> mq [label="publish activity.approved,\nstatus-changed", style=dashed, color="#1f5fa8", fontcolor="#1f5fa8"];
+  mq -> aaws [label="fund.released,\nliquidation.submitted", style=dashed, color="#1f5fa8", fontcolor="#1f5fa8"];
+  fbs -> mq [label="publish fund.released,\nliquidation.submitted", style=dashed, color="#1f5fa8", fontcolor="#1f5fa8"];
+  mq -> fbs [label="activity.approved", style=dashed, color="#1f5fa8", fontcolor="#1f5fa8"];
+  mq -> notif [label="status-changed,\nfund.released", style=dashed, color="#1f5fa8", fontcolor="#1f5fa8"];
+  notif -> mail [label="SMTP"];
+  {rank=same; sis -> sors -> aaws -> fbs [style=invis, weight=10]}
+  {rank=same; sorsdb; aawsdb; fbsdb}
+}

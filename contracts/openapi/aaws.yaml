@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: AAWS - Activity Approval Workflow System
+  version: 1.0.0
+  description: |
+    Receives activity proposals and routes them Adviser -> Dean -> SASO.
+    On final SASO approval it publishes `activity.approved` (see contracts/schemas).
+servers:
+  - url: http://localhost:8080/api/v1/aaws
+    description: Through the API gateway
+  - url: http://aaws:3002
+    description: Inside the Docker network
+security:
+  - bearerAuth: []
+paths:
+  /proposals:
+    post:
+      summary: Submit an activity proposal (officer)
+      operationId: submitProposal
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: A new UUID per proposal. Re-sending the same key returns the proposal already created.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProposalCreate' }
+      responses:
+        '201': { description: 'Created', content: { application/json: { schema: { $ref: '#/components/schemas/Proposal' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Refused by a business rule: over budget, officer not eligible, or not enrolled', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { description: 'SORS, SIS or FBS did not respond within 2 s (after one retry)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      summary: List proposals visible to the caller
+      operationId: listProposals
+      parameters:
+        - { in: query, name: status, schema: { $ref: '#/components/schemas/ProposalStatus' } }
+        - { in: query, name: pendingForMe, schema: { type: string, enum: ['true', 'false'] }, description: 'Only proposals waiting at the caller''s approval step' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Proposal' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /proposals/{proposalId}:
+    get:
+      summary: Get one proposal with its approval steps
+      operationId: getProposal
+      parameters: [ { $ref: '#/components/parameters/ProposalId' } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ProposalDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /proposals/{proposalId}/decisions:
+    post:
+      summary: Approve or return the proposal at the current step (adviser, dean, saso)
+      operationId: decide
+      parameters: [ { $ref: '#/components/parameters/ProposalId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Decision' }
+      responses:
+        '200': { description: 'Decision recorded', content: { application/json: { schema: { $ref: '#/components/schemas/Proposal' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Not waiting for this role, or no approval pending', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /proposals/{proposalId}/history:
+    get:
+      summary: Audit trail of every status change (QA6)
+      operationId: getHistory
+      parameters: [ { $ref: '#/components/parameters/ProposalId' } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/History' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ProposalId:
+      in: path
+      name: proposalId
+      required: true
+      schema: { type: string, pattern: '^PRP-\d{4}-\d{4,}$', example: PRP-2026-0001 }
+  responses:
+    ValidationError: { description: 'Request does not match the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: 'Missing, invalid or expired token', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: 'Role or organization not allowed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    RateLimited: { description: 'Too many requests', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    ProposalStatus:
+      type: string
+      enum: [PENDING_ADVISER, PENDING_DEAN, PENDING_SASO, RETURNED, APPROVED_AWAITING_RELEASE, FUNDS_RELEASED, LIQUIDATION_PENDING, LIQUIDATED]
+    ProposalCreate:
+      type: object
+      additionalProperties: false
+      required: [title, activityDate, venue, amount]
+      description: Organization, adviser and officer details are not sent; AAWS reads them from SORS (FR-1).
+      properties:
+        title: { type: string, minLength: 5, maxLength: 150, example: 'Intercollegiate Coding Challenge 2026' }
+        description: { type: string, maxLength: 2000 }
+        activityDate: { type: string, format: date, example: '2026-12-12' }
+        venue: { type: string, minLength: 2, maxLength: 150, example: 'DWCL Audio-Visual Room' }
+        amount: { type: number, exclusiveMinimum: true, minimum: 0, maximum: 500000, example: 12500 }
+    Proposal:
+      type: object
+      required: [proposalId, orgId, orgName, title, activityDate, venue, amount, currency, submittedByOfficerId, status, createdAt, updatedAt]
+      properties:
+        proposalId: { type: string, example: PRP-2026-0001 }
+        orgId: { type: string, example: ORG-017 }
+        orgName: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        activityDate: { type: string, format: date }
+        venue: { type: string }
+        amount: { type: number }
+        currency: { type: string, enum: [PHP] }
+        submittedByOfficerId: { type: string, example: OFF-0093 }
+        status: { $ref: '#/components/schemas/ProposalStatus' }
+        disbursementId: { type: string, nullable: true }
+        voucherNo: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProposalDetail:
+      allOf:
+        - $ref: '#/components/schemas/Proposal'
+        - type: object
+          required: [steps]
+          properties:
+            steps:
+              type: array
+              items:
+                type: object
+                required: [order, role]
+                properties:
+                  order: { type: integer }
+                  role: { type: string, enum: [adviser, dean, saso] }
+                  decision: { type: string, enum: [APPROVE, RETURN, null], nullable: true }
+                  decidedBy: { type: string, nullable: true }
+                  decidedAt: { type: string, format: date-time, nullable: true }
+                  remarks: { type: string, nullable: true }
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, RETURN] }
+        remarks: { type: string, maxLength: 500 }
+    History:
+      type: object
+      required: [proposalId, entries]
+      properties:
+        proposalId: { type: string }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [actor, actorRole, action, newStatus, at]
+            properties:
+              actor: { type: string }
+              actorRole: { type: string }
+              action: { type: string }
+              oldStatus: { type: string, nullable: true }
+              newStatus: { type: string }
+              at: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: { type: array, items: { type: string } }

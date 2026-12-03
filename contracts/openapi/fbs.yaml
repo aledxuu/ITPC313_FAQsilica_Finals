@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: FBS - Finance and Budget System
+  version: 1.0.0
+  description: |
+    Organization fund balances, disbursements, release and liquidation.
+    Consumes `activity.approved`; publishes `fund.released` and `liquidation.submitted`.
+servers:
+  - url: http://localhost:8080/api/v1/fbs
+    description: Through the API gateway
+  - url: http://fbs:3003
+    description: Inside the Docker network
+security:
+  - bearerAuth: []
+paths:
+  /funds/{orgId}/balance:
+    get:
+      summary: Available fund of an organization (budget check)
+      operationId: getBalance
+      parameters:
+        - in: path
+          name: orgId
+          required: true
+          schema: { type: string, pattern: '^ORG-\d{3}$', example: ORG-017 }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/Balance' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /disbursements:
+    get:
+      summary: List disbursements (finance, cashier, saso, admin)
+      operationId: listDisbursements
+      parameters:
+        - { in: query, name: proposalId, schema: { type: string, pattern: '^PRP-\d{4}-\d{4,}$' } }
+        - { in: query, name: status, schema: { type: string, enum: [REQUESTED, RELEASED] } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Disbursement' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /disbursements/{disbursementId}:
+    get:
+      summary: Get one disbursement
+      operationId: getDisbursement
+      parameters: [ { $ref: '#/components/parameters/DisbursementId' } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/Disbursement' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /disbursements/{disbursementId}/release:
+    post:
+      summary: Cashier marks the funds as released (mocked release)
+      operationId: releaseFunds
+      parameters: [ { $ref: '#/components/parameters/DisbursementId' } ]
+      responses:
+        '200': { description: 'Released; fund.released is published', content: { application/json: { schema: { $ref: '#/components/schemas/Disbursement' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /disbursements/{disbursementId}/liquidation:
+    post:
+      summary: Officer submits liquidation after the activity
+      operationId: submitLiquidation
+      parameters: [ { $ref: '#/components/parameters/DisbursementId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [receiptsTotal]
+              properties:
+                receiptsTotal: { type: number, minimum: 0, maximum: 500000 }
+                remarks: { type: string, maxLength: 500 }
+      responses:
+        '201': { description: 'Submitted; liquidation.submitted (PENDING) is published', content: { application/json: { schema: { $ref: '#/components/schemas/Disbursement' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /disbursements/{disbursementId}/liquidation/confirm:
+    post:
+      summary: Finance confirms the liquidation
+      operationId: confirmLiquidation
+      parameters: [ { $ref: '#/components/parameters/DisbursementId' } ]
+      responses:
+        '200': { description: 'Confirmed; liquidation.submitted (LIQUIDATED) is published', content: { application/json: { schema: { $ref: '#/components/schemas/Disbursement' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    DisbursementId:
+      in: path
+      name: disbursementId
+      required: true
+      schema: { type: string, pattern: '^DSB-\d{5,}$', example: DSB-00001 }
+  responses:
+    ValidationError: { description: 'Request does not match the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: 'Missing, invalid or expired token', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: 'Role or organization not allowed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: 'Conflicts with the current state', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Balance:
+      type: object
+      additionalProperties: false
+      required: [orgId, balance, earmarked, available, currency]
+      properties:
+        orgId: { type: string }
+        balance: { type: number }
+        earmarked: { type: number, description: Amount reserved for approved but unreleased disbursements }
+        available: { type: number, description: balance minus earmarked }
+        currency: { type: string, enum: [PHP] }
+    Disbursement:
+      type: object
+      additionalProperties: false
+      required: [disbursementId, proposalId, orgId, amount, requestedByOfficerId, approvedAt, status]
+      properties:
+        disbursementId: { type: string }
+        proposalId: { type: string }
+        orgId: { type: string }
+        amount: { type: number }
+        requestedByOfficerId: { type: string }
+        approvedAt: { type: string, format: date-time }
+        status: { type: string, enum: [REQUESTED, RELEASED] }
+        voucherNo: { type: string, nullable: true }
+        releasedAt: { type: string, format: date-time, nullable: true }
+        liquidationStatus: { type: string, enum: [PENDING, LIQUIDATED, null], nullable: true }
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: { type: array, items: { type: string } }

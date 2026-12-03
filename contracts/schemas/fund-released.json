@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faqsilica.local/schemas/fund-released.json",
+  "title": "FundReleased",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["disbursementId", "proposalId", "orgId", "amount", "releasedAt", "voucherNo", "requestedByOfficerId"],
+  "properties": {
+    "disbursementId": { "type": "string", "pattern": "^DSB-\\d{5,}$" },
+    "proposalId": { "type": "string", "pattern": "^PRP-\\d{4}-\\d{4,}$" },
+    "orgId": { "type": "string", "pattern": "^ORG-\\d{3}$" },
+    "amount": { "type": "number", "exclusiveMinimum": 0 },
+    "releasedAt": { "type": "string", "format": "date-time" },
+    "voucherNo": { "type": "string", "pattern": "^CV-\\d{4}-\\d{5,}$" },
+    "requestedByOfficerId": { "type": "string", "pattern": "^OFF-\\d{4}$" }
+  }
+}

@@ -1,0 +1,29 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", fontsize=16, labelloc=t, label="Figure 3. UML deployment diagram (docker compose up)", pad=0.3, nodesep=0.3, ranksep=0.35, compound=true];
+  node [shape=box3d, fontname="Arial", fontsize=10, style=filled, fillcolor="#ffffff", color="#555555", margin="0.12,0.06"];
+  subgraph cluster_device {
+    label=<<b>«device» Team laptop</b> (Windows 11 or macOS or Linux, 8+ GB RAM)>; style=solid; color="#333333"; fontsize=12;
+    browser [label="«artifact»\nWeb browser / Postman", shape=component];
+    subgraph cluster_engine {
+      label=<<b>«execution environment» Docker Engine + Compose v2</b>>; color="#555555"; fontsize=11;
+      subgraph cluster_net {
+        label="«network» faqsilica_net (bridge)"; style=dashed; color="#888888"; fontsize=10;
+        gw [label="«container» api-gateway\nnode:20-alpine\nport 8080 -> host 8080", fillcolor="#dbe8f7", color="#1f5fa8"];
+        sors [label="«container» sors\nnode:20-alpine :3001"];
+        aaws [label="«container» aaws\nnode:20-alpine :3002"];
+        fbs [label="«container» fbs\nnode:20-alpine :3003"];
+        sis [label="«container» sis-mock\nnode:20-alpine :3004"];
+        notif [label="«container» notification\nnode:20-alpine :3005"];
+        mq [label="«container» rabbitmq\n3.13-management :5672\nUI -> 127.0.0.1:15672", fillcolor="#dbe8f7", color="#1f5fa8"];
+        mail [label="«container» mailpit\nSMTP :1025\nUI -> 127.0.0.1:8025", fillcolor="#dbe8f7", color="#1f5fa8"];
+        sdb [label="«container» sors-db\npostgres:16-alpine\nvolume sors-data", shape=cylinder];
+        adb [label="«container» aaws-db\npostgres:16-alpine\nvolume aaws-data", shape=cylinder];
+        fdb [label="«container» fbs-db\npostgres:16-alpine\nvolume fbs-data", shape=cylinder];
+      }
+    }
+  }
+  browser -> gw [label="HTTP :8080", fontname="Arial", fontsize=9];
+  gw -> sors [style=invis]; gw -> aaws [style=invis]; gw -> fbs [style=invis];
+  sors -> sis [style=invis]; aaws -> notif [style=invis]; fbs -> mq [style=invis];
+  sis -> sdb [style=invis]; notif -> adb [style=invis]; mq -> fdb [style=invis]; mq -> mail [style=invis];
+}
